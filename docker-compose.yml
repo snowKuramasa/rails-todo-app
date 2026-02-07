@@ -1,0 +1,42 @@
+services:
+  # PostgreSQLコンテナ
+  db:
+    image: postgres:16
+    environment:
+      # DB接続情報
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: app_development
+    volumes:
+      # DBデータを永続化
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      # ローカルからDBへ接続したい場合に公開
+      - "5432:5432"
+
+  # Railsアプリ
+  web:
+    build: .
+    # コンテナ起動時に依存導入→PID削除→Rails起動
+    command: bash -lc "bundle install && rm -f /rails/tmp/pids/server.pid && bundle exec rails server -b 0.0.0.0 -p 3000"
+    volumes:
+      # ソースコードをコンテナにマウント（ホットリロード用）
+      - .:/rails
+      # bundleのインストール先を永続化
+      - bundle:/usr/local/bundle
+    ports:
+      # Railsをローカルに公開
+      - "3000:3000"
+    depends_on:
+      # DBが起動してからWebを起動
+      - db
+    environment:
+      # RailsからDBへ接続するURL
+      DATABASE_URL: postgres://postgres:password@db:5432/app_development
+      RAILS_ENV: development
+
+volumes:
+  # DBデータ永続化用ボリューム
+  postgres_data:
+  # bundle永続化用ボリューム
+  bundle:
